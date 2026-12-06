@@ -48,6 +48,7 @@ a { color: inherit; }
 .shelf + .shelf { margin-top: calc(33 * var(--s)); }
 .shelf:nth-of-type(3) { margin-top: calc(33 * var(--s)); } .shelf:nth-of-type(4) { margin-top: calc(36 * var(--s)); }
 .row { --padx: calc(44 * var(--s)); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 calc(12 * var(--s)); height: 100%; padding: 0 var(--padx); align-items: end; }
+.row:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 calc(9 * var(--s)); }
 .row > * { margin-bottom: calc(-14 * var(--s)); }
 .label { margin: 0; padding: .25em .6em .2em; background: #1e1d1b; color: #f4f1ea; font: 700 clamp(11px, calc(14 * var(--s)), 15px)/1.2 var(--ui); box-shadow: 1px 2px 3px #0004; }
 
@@ -67,7 +68,13 @@ a { color: inherit; }
 .pictures .ct { text-align: center; color: var(--paper-white); font: 800 calc(19 * var(--s))/1.02 var(--ui); letter-spacing: -.01em; text-shadow: 0 1px 0 #0007, 0 0 calc(9 * var(--s)) #0006; }
 .films .doc::after { background: linear-gradient(#000000b3, #0000 38%), linear-gradient(115deg, #ffffff22, #fff0 32%); }
 .films .ct { z-index: 2; color: var(--paper-white); font: 600 calc(19 * var(--s))/1.02 Oswald, var(--ui); letter-spacing: .03em; text-transform: uppercase; }
-.row > :nth-child(1) .doc { rotate: -.5deg; } .row > :nth-child(2) .doc { rotate: .4deg; } .row > :nth-child(3) .doc { rotate: -.2deg; } .row > :nth-child(4) .doc { rotate: .6deg; }
+.row > :nth-child(1) .doc { rotate: -.5deg; } .row > :nth-child(2) .doc { rotate: .4deg; } .row > :nth-child(3) .doc { rotate: -.2deg; } .row > :nth-child(4) .doc { rotate: .6deg; } .row > :nth-child(5) .doc { rotate: -.3deg; }
+.row:has(> :nth-child(5)) .ct { font-size: calc(16.5 * var(--s)); }
+.row:has(> :nth-child(5)) .tag { inset: 54% 0 0; padding: 5% 6% 8%; font-size: clamp(9.5px, calc(10.5 * var(--s)), 11.5px); }
+.row:has(> :nth-child(5)) .tag b { font-size: clamp(10.5px, calc(13.5 * var(--s)), 14.5px); }
+a.book[dir="rtl"] .ct, a.book[dir="rtl"] .tag { letter-spacing: 0; }
+a.book[dir="rtl"] .ct { line-height: 1.15; }
+a.book[dir="rtl"] .tag b { font-style: normal; }
 .tag { position: absolute; inset: 58% 0 0; display: flex; flex-direction: column; padding: 6% 7% 10%; background: var(--c); box-shadow: 1px 1px 1px #0003, 5px 6px 9px #0003; font-size: clamp(10px, calc(12 * var(--s)), 13px); line-height: 1.3; transition: transform .2s; }
 .tag::after { content: ""; position: absolute; inset: 0; background: linear-gradient(170deg, #ffffff1a, #fff0 40%); pointer-events: none; }
 .tag b { font: italic 700 clamp(11.5px, calc(16 * var(--s)), 17px)/1.15 var(--ui); }
@@ -151,7 +158,7 @@ a.book:hover .tag { transform: translateY(-2px); }
   .banner { position: relative; inset: auto; }   /* so its z-index holds the hanging tag above the case */
   .case { --s: calc(100cqw / 864); margin-top: 0; filter: drop-shadow(5px 8px 10px #0003); }
   .shelf { aspect-ratio: auto !important; }
-  .row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(75 * var(--s)) calc(30 * var(--s)); padding-top: calc(40 * var(--s)); padding-bottom: 0; }
+  .row, .row:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(75 * var(--s)) calc(30 * var(--s)); padding-top: calc(40 * var(--s)); padding-bottom: 0; }
   .row:not(.spines) > :first-child::after { content: ""; position: absolute; z-index: 3; top: calc(100% - 22 * var(--s)); left: calc(-1 * var(--padx)); width: 100cqw; aspect-ratio: 864 / 33; background: url(../assets/shelf/lip1.webp) 0 0 / 100% 100%; }
   .tag { inset: 56% 0 0; font-size: 10.5px; }
   .tag b { font-size: 13px; }

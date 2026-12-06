@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اللغة العربية — الصف الخامس (التعليم الأساسي 2025–2026)</title>
+<meta name="description" content="كتاب تفاعلي مسموع لتلاميذ الصف الخامس في التعليم الأساسي يجمع الفصلين الدراسيين الأول والثاني: القراءة والنحو والإملاء.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b27'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='38' fill='%23f0b45a'%3Eض%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/units.css">
+<link rel="stylesheet" href="lib/contents.css">
+<script src="lib/units.js"></script>
+<script src="lib/contents.js"></script>
+<script src="unit-art.js"></script>
+<link rel="expect" href="#ch01" blocking="render">
+<style>
+  h1, h2, .kicker, .chalk span { letter-spacing: 0 !important; }
+</style>
+</head>
+<body>
+<section id="cover">
+  <div class="chalk" aria-hidden="true">
+    <span style="left:7%;top:13%;--d:1.6">المبتدأ والخبر</span>
+    <span style="right:8%;top:17%;--d:1.9">الفاعل والمفعول به</span>
+    <span style="left:5%;bottom:20%;--d:2.2">الهمزة المتوسطة والمتطرفة</span>
+    <span style="right:6%;bottom:15%;--d:2.5">الضمائر والعطف</span>
+  </div>
+  <svg class="mascot draw" id="guide" width="210" height="147" aria-hidden="true"></svg>
+  <h1>اللغة العربية — الصف الخامس</h1>
+  <p class="kicker">التعليم الأساسي · الفصلان الدراسيان (2025–2026)</p>
+  <p class="lede">المنهج الليبي الكامل للّغة العربية (167 صفحة) في 22 فصلاً تفاعلياً مسموعاً بالفصحى: جميع نصوص القراءة والمحفوظات ومعاني المفردات والقواعد النحوية والإملائية والتدريبات.</p>
+  <div class="acts">
+    <a class="btn go" href="#contents" data-t="open">افتح الكتاب<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 11.5 8 6 13.5 4.6 12.1 8.7 8 4.6 3.9z"/></svg></a>
+    <a class="btn quiet" id="resume" hidden></a>
+  </div>
+  <p class="meta" id="meta"></p>
+</section>
+
+<main id="contents">
+  <header class="top">
+    <a class="home" href="#book" aria-label="العودة للغلاف" data-t-label="toCover"><svg class="mascot" id="guideSmall" width="52" height="36" aria-hidden="true"></svg><strong>اللغة العربية — الصف الخامس</strong></a>
+    <span class="prog" id="prog"></span>
+  </header>
+  <div id="units"></div>
+</main>
+
+<script>
+Contents.book({
+  start: { unit: 1, chapter: 1 },
+  units: [
+    ['الفصل الدراسي الأول: التمهيد والدروس 1–10 (ص 7–88)', [
+      ['التمهيد: أتذكر — أقسام الكلام والجملة المفيدة', 3],
+      ['الدرس 1: رسائل من نور · المبتدأ والخبر · التطابق الإملائي', 4],
+      ['الدرس 2: الرباط الوثيق (صلة الرحم)', 3],
+      ['الدرس 3: عروس البحر · الفعل والفاعل', 4],
+      ['الدرس 4: محمد الدرة · المفعول به', 4],
+      ['الدرس 5: نحو العزة (نص أدبي · حفظ)', 4],
+      ['الدرس 6: المنبر · المفعول فيه · الهمزة المتوسطة', 4],
+      ['الدرس 7: فيض الحب والعطاء (تطبيقات الظرف والهمزة)', 4],
+      ['الدرس 8: الأمانة · حروف الجر', 4],
+      ['الدرس 9: قدوتي (نص أدبي · حفظ)', 3],
+      ['الدرس 10: جزاء الحمق · المضاف والمضاف إليه', 4],
+    ]],
+    ['الفصل الدراسي الثاني: الدروس 1–10 والمسرحية (ص 89–167)', [
+      ['الدرس 1: الأيدي الماهرة · الاسم الموصول · الهمزة المتطرفة', 4],
+      ['الدرس 2: صناعة الورق', 3],
+      ['الدرس 3: الشجرة الطيبة · الضمائر المنفصلة · الترقيم (1)', 4],
+      ['الدرس 4: في أدغال أفريقيا', 3],
+      ['الدرس 5: من طيور بلادي', 4],
+      ['الدرس 6: صفحة من حضارتنا · الضمائر المتصلة · الترقيم (2)', 4],
+      ['الدرس 7: الناسوخ (الخدمات البريدية)', 3],
+      ['الدرس 8: استجبت لنداء الإرادة · العطف', 4],
+      ['الدرس 9: نصيحة (العصفور الصغير وتدريبات العطف)', 3],
+      ['الدرس 10: الرياضة (نص أدبي · حفظ)', 3],
+      ['الختام: مسرحية البيئة والإنسان', 4],
+    ]],
+  ],
+  hues: ['#f4a48c', '#86c9e8', '#f3c95c', '#e8a0c8', '#8fd6b0', '#bba8ee', '#f0b45a'],
+});
+</script>
+</body>
+</html>

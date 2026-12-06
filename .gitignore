@@ -1,6 +1,9 @@
 .DS_Store
 .venv/
 __pycache__/
+.env
+env
+.audio_cache/
 
 # Reference books: internal only, never published.
 *.pdf
@@ -27,3 +30,5 @@ __pycache__/
 /site/shooting-an-elephant/img/moulmein-1846.webp
 /site/shooting-an-elephant/img/moulmein-pagoda.webp
 .impeccable/
+
+*.env

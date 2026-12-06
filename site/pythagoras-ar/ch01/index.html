@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظرية فيثاغورس</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="audio/ar/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: 'نظرية فيثاغورس', minutes: 2, language: 'ar' };
+
+const LEG_A = COL.rat;   // #86c9e8
+const LEG_B = COL.whole; // #f3c95c
+const HYP   = COL.nat;   // #f4a48c
+
+/* ---------- helpers ---------- */
+const mline = (p, parts, x, y, t0, fill = COL.chalk, size = 48, anchor = 'middle') => {
+  const e = M(p, [].concat(parts), { x, y, size, fill, anchor, o: 0 });
+  show(e, t0);
+  return e;
+};
+const txt = (p, str, x, y, t0, { size = 30, fill = COL.chalk, anchor = 'middle', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0);
+  return e;
+};
+
+/* ---------- triangle geometry (scale 56: 3-4-5 -> 168, 224, 280) ---------- */
+const AX = 480, AY = 362;
+const BX = 480, BY = 530;
+const CX = 704, CY = 530;
+
+function drawBaseTriangle(p, t0, dur = 0.7) {
+  const legA = path(p, `M${AX} ${AY} L${BX} ${BY}`, { stroke: LEG_A, 'stroke-width': 5, 'stroke-linecap': 'round' }, { d: 0 });
+  const legB = path(p, `M${BX} ${BY} L${CX} ${CY}`, { stroke: LEG_B, 'stroke-width': 5, 'stroke-linecap': 'round' }, { d: 0 });
+  const hyp  = path(p, `M${AX} ${AY} L${CX} ${CY}`, { stroke: HYP,   'stroke-width': 5, 'stroke-linecap': 'round' }, { d: 0 });
+  const sqCorner = path(p, `M${BX} ${BY - 22} H${BX + 22} V${BY}`, { stroke: COL.dim, 'stroke-width': 2.5, fill: 'none' }, { d: 0 });
+  draw(legA, t0, dur);
+  draw(legB, t0 + 0.15, dur);
+  draw(hyp,  t0 + 0.3, dur);
+  draw(sqCorner, t0 + 0.4, 0.4);
+  return { legA, legB, hyp };
+}
+
+/* ---------- beats ---------- */
+const BEATS = [
+  ['intro', 'مقدمة', (m, D) => {
+    const g = G(scene, { o: 0, y: 24 });
+    T(g, 'الوحدة ١ · الفصل ١', { x: 800, y: 310, size: 30, fill: COL.dim, anchor: 'middle' });
+    T(g, 'نظرية فيثاغورس', { x: 800, y: 420, size: 86, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.2, 1.0, out);
+    const sub = txt(scene, 'كيف نحسب طول ضلع مجهول في المثلث القائم الزاوية؟', 800, 560, m('sub'), { size: 36, fill: COL.task });
+    tw(g, { o: 0, y: -24 }, D - 0.8, 0.7);
+    hide(sub, D - 0.8, 0.7);
+  }],
+
+  ['triangle', 'أضلاع المثلث القائم', (m) => {
+    const p = panel(0);
+    header(p, 'مثلث قائم الزاوية (3 - 4 - 5)', 0.2, 800, 100);
+    // Centered larger triangle for clarity
+    const tx = 640, ty = 580, ux = 68;
+    const ax = tx, ay = ty - 3 * ux;       // (640, 376)
+    const cx = tx + 4 * ux, cy = ty;       // (912, 580)
+    const legA = path(p, `M${ax} ${ay} L${tx} ${ty}`, { stroke: LEG_A, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    const legB = path(p, `M${tx} ${ty} L${cx} ${cy}`, { stroke: LEG_B, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    const hyp  = path(p, `M${ax} ${ay} L${cx} ${cy}`, { stroke: HYP,   'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    const sqC  = path(p, `M${tx} ${ty - 26} H${tx + 26} V${ty}`, { stroke: COL.dim, 'stroke-width': 3, fill: 'none' }, { d: 0 });
+
+    draw(legA, 0.3, 0.7);
+    draw(legB, 0.6, 0.7);
+    draw(hyp,  0.9, 0.8);
+    draw(sqC,  1.2, 0.5);
+
+    mline(p, ['a = 3'], ax - 60, (ay + ty) / 2, m('legA'), LEG_A, 42, 'end');
+    mline(p, ['b = 4'], (tx + cx) / 2, ty + 55, m('legB'), LEG_B, 42, 'middle');
+    const cLbl = mline(p, ['c'], (ax + cx) / 2 + 45, (ay + cy) / 2 - 25, m('hyp'), HYP, 46, 'start');
+    txt(p, 'الوتر (أطول ضلع)', (ax + cx) / 2 + 120, (ay + cy) / 2 + 25, m('hyp', 0.5), { size: 28, fill: HYP, anchor: 'start', weight: 600 });
+    pulse(cLbl, m('hyp', 0.2), 0.7);
+  }],
+
+  ['squares', 'المربعات على الأضلاع', (m) => {
+    const p = panel(0);
+    // Keep base triangle on left
+    drawBaseTriangle(p, 0.1, 0.5);
+    mline(p, ['3'], AX - 22, (AY + BY) / 2 + 10, 0.3, LEG_A, 30, 'end');
+    mline(p, ['4'], (BX + CX) / 2, BY + 34, 0.3, LEG_B, 30, 'middle');
+
+    // Square on leg a (left: 312..480, 362..530)
+    const boxA = mk('rect', { x: 312, y: 362, width: 168, height: 168, fill: LEG_A, 'fill-opacity': 0.18, stroke: LEG_A, 'stroke-width': 3 }, p);
+    put(boxA, { o: 0 });
+    show(boxA, m('sqA'), 0.6);
+    mline(p, ['3', E(2), ' = 9'], 396, 456, m('sqA', 0.3), LEG_A, 34);
+    mline(p, ['a', E(2), ' = 3', E(2), ' = 9'], 1220, 250, m('sqA', 0.4), LEG_A, 42);
+
+    // Square on leg b (bottom: 480..704, 530..754)
+    const boxB = mk('rect', { x: 480, y: 530, width: 224, height: 224, fill: LEG_B, 'fill-opacity': 0.18, stroke: LEG_B, 'stroke-width': 3 }, p);
+    put(boxB, { o: 0 });
+    show(boxB, m('sqB'), 0.6);
+    mline(p, ['4', E(2), ' = 16'], 592, 652, m('sqB', 0.3), LEG_B, 36);
+    mline(p, ['b', E(2), ' = 4', E(2), ' = 16'], 1220, 340, m('sqB', 0.4), LEG_B, 42);
+
+    // Sum line
+    mline(p, ['9 + 16 = 25'], 1220, 435, m('sum'), COL.chalk, 44);
+
+    // Square on hypotenuse c: vertices (480,362), (704,530), (872,306), (648,138)
+    const boxC = mk('polygon', {
+      points: '480,362 704,530 872,306 648,138',
+      fill: HYP, 'fill-opacity': 0.2, stroke: HYP, 'stroke-width': 3.5
+    }, p);
+    put(boxC, { o: 0 });
+    show(boxC, m('sqC'), 0.7);
+    mline(p, ['5', E(2), ' = 25'], 676, 344, m('sqC', 0.3), HYP, 40);
+    mline(p, ['c', E(2), ' = 25   ⇒   c = 5'], 1220, 525, m('sqC', 0.5), HYP, 42);
+
+    // Final Theorem box
+    const eqBox = mk('rect', { x: 1020, y: 590, width: 400, height: 110, rx: 14, fill: 'none', stroke: COL.good, 'stroke-width': 3 }, p);
+    put(eqBox, { o: 0 });
+    show(eqBox, m('eq'), 0.6);
+    mline(p, ['a', E(2), ' + b', E(2), ' = c', E(2)], 1220, 660, m('eq', 0.2), COL.good, 52);
+  }],
+
+  ['q1', 'تحقق سريع', () => {
+    const p = panel(0);
+    // Draw 6-8-? triangle in upper part of stage (above BAND y=686)
+    const gx = 680, gy = 500;
+    const ax = gx, ay = gy - 210;
+    const cx = gx + 280, cy = gy;
+    draw(path(p, `M${ax} ${ay} L${gx} ${gy}`, { stroke: LEG_A, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 }), 0.2, 0.5);
+    draw(path(p, `M${gx} ${gy} L${cx} ${cy}`, { stroke: LEG_B, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 }), 0.3, 0.5);
+    draw(path(p, `M${ax} ${ay} L${cx} ${cy}`, { stroke: HYP,   'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 }), 0.4, 0.5);
+    draw(path(p, `M${gx} ${gy - 24} H${gx + 24} V${gy}`, { stroke: COL.dim, 'stroke-width': 3, fill: 'none' }, { d: 0 }), 0.5, 0.3);
+
+    mline(p, ['a = 6'], ax - 30, (ay + gy) / 2, 0.5, LEG_A, 38, 'end');
+    mline(p, ['b = 8'], (gx + cx) / 2, gy + 45, 0.5, LEG_B, 38, 'middle');
+    mline(p, ['c = ?'], (ax + cx) / 2 + 30, (ay + cy) / 2 - 15, 0.6, HYP, 42, 'start');
+  }, {
+    ask: done => quiz(BAND, [{
+      id: 'c-hyp-6-8',
+      prompt: ['احسب طول الوتر ', $m('c'), ' باستخدام العلاقة ', $m('6', E(2), ' + 8', E(2), ' = c', E(2)), ':'],
+      build: blanks([{
+        parts: [$m('c = '), { box: '10' }],
+        why: 'صحيح! لأن 36 + 64 = 100، والجذر التربيعي للعدد 100 هو 10.',
+        hint: 'احسب مربع كل ضلع (36 و 64) ثم اجمعهما، وبعدها خذ الجذر التربيعي للمجموع.'
+      }])
+    }], done, 'تحقق سريع')
+  }],
+
+  ['wrap', 'ملخص الدرس', (m) => {
+    const p = panel(0);
+    header(p, 'أهم ما في نظرية فيثاغورس', 0.2, 800, 150);
+    [
+      ['الوتر هو أطول ضلع ويقابل الزاوية القائمة دائماً.', 'w1', HYP],
+      ['مربع الوتر يساوي مجموع مربعي الضلعين القائمين (a² + b² = c²).', 'w2', LEG_A]
+    ].forEach(([str, mark, col], i) => {
+      const g = G(p, { x: 24, y: 340 + i * 160, o: 0 });
+      mk('circle', { cx: 1360, cy: -12, r: 28, fill: col }, g);
+      T(g, String(i + 1), { x: 1360, y: -1, size: 32, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 1300, y: 0, size: 36, weight: 600, anchor: 'end' });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.6);
+    });
+  }],
+
+  ['final1', 'تمرين الفصل', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [{
+      id: 'p-leg-13-5',
+      prompt: ['في مثلث قائم الزاوية، إذا كان طول الوتر ', $m('c = 13'), ' وأحد الضلعين القائمين ', $m('a = 5'), '، فما طول الضلع القائم الآخر ', $m('b'), '؟'],
+      build: choice(
+        [['12'], ['8'], ['18'], ['14']],
+        0,
+        'ممتاز! لأن b² = 13² − 5² = 169 − 25 = 144، إذن b = √144 = 12.',
+        [
+          null,
+          'تذكر أننا نطرح المربعات وليس الأطوال نفسها (13² − 5² وليس 13 − 5).',
+          'الوتر يجب أن يكون أطول ضلع في المثلث، ولا يمكن أن يكون الضلع القائم 18!',
+          'راجع حساب الجذر التربيعي للعدد 144.'
+        ]
+      )
+    }], done, 'تمرين الفصل')
+  }],
+
+  ['finish', 'انتهى الدرس', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -54,7 +54,7 @@ def main():
                 if 'src=' in attrs or not body.strip() or re.search(r'type=["\']?(?!text/javascript|module)', attrs):
                     continue
                 out = Path(tmp) / f'{len(failed)}-{inline}.{"mjs" if "module" in attrs else "js"}'
-                out.write_text(body)
+                out.write_text(body, encoding='utf-8')
                 node_check(out, f'{f} <script> #{i + 1}')
                 inline += 1
     print(f'{len(books)} books linted, {len(js)} scripts and {inline} inline scripts checked; '
