@@ -1,6 +1,103 @@
 /* Shared storybook illustrations and helpers for arabic-grade5 (loaded after engine.js). */
 'use strict';
 
+/* Single-Channel Audio Guard: ensures activePlayingAudio <= 1 across engine voice, reader recite, and quiz audio */
+const AR_AUDIO = (typeof window !== 'undefined' && window.AR_AUDIO) || (() => {
+  const pool = new Set();
+  let cur = null;
+
+  const stopOne = (a) => {
+    if (!a) return;
+    try {
+      a.onended = null;
+      a.onpause = null;
+      a.onplay = null;
+      a.pause();
+      try { a.currentTime = 0; } catch { }
+    } catch { }
+  };
+
+  const stopEngineVoice = () => {
+    try {
+      if (typeof P === 'object' && P) {
+        if (P.audio) {
+          P.audio.pause();
+          try { P.audio.currentTime = 0; } catch { }
+        }
+        const curBeat = (typeof BEATS !== 'undefined' && Array.isArray(BEATS)) ? BEATS[P.i] : null;
+        if (curBeat && curBeat.ask) P.waiting = true;
+        else if (typeof setPlaying === 'function' && P.playing) setPlaying(false);
+      }
+      if (typeof VOICE !== 'undefined' && Array.isArray(VOICE)) {
+        VOICE.forEach(v => {
+          if (v) {
+            v.pause();
+            try { v.currentTime = 0; } catch { }
+          }
+        });
+      }
+    } catch { }
+  };
+
+  const stopAll = ({ keepEngine = false } = {}) => {
+    if (!keepEngine) stopEngineVoice();
+    stopOne(cur);
+    cur = null;
+    pool.forEach(a => stopOne(a));
+    pool.clear();
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('.ar-recite-btn.on, .ar-q-audio-btn.on').forEach(b => {
+        b.classList.remove('on');
+        b.setAttribute('aria-pressed', 'false');
+        if (b.classList.contains('ar-recite-btn')) b.textContent = 'اِسْتَمِعْ وَرَدِّدْ مَعَ الْأَطْفَالِ ♫';
+      });
+    }
+  };
+
+  const play = (src, { onEnded, onState } = {}) => {
+    stopAll();
+    if (!src) return null;
+    const a = new Audio(src);
+    a.volume = Math.min(1, +($('volume')?.value ?? 1));
+    a.playbackRate = (typeof P === 'object' && P.rate) ? P.rate : 1;
+    cur = a;
+    pool.add(a);
+    const cleanup = () => {
+      if (cur === a) cur = null;
+      pool.delete(a);
+      onState?.(false);
+    };
+    a.onpause = () => { if (cur !== a || a.ended) return; onState?.(false); };
+    a.onplay = () => { if (cur === a) onState?.(true); };
+    a.onended = () => {
+      cleanup();
+      onEnded?.();
+    };
+    a.play().catch(() => cleanup());
+    return a;
+  };
+
+  const activeCount = () => {
+    let n = 0;
+    const seen = new Set();
+    const check = (a) => {
+      if (a && !seen.has(a)) {
+        seen.add(a);
+        if (!a.paused && !a.ended) n++;
+      }
+    };
+    if (typeof P === 'object' && P) check(P.audio);
+    if (typeof VOICE !== 'undefined' && Array.isArray(VOICE)) VOICE.forEach(check);
+    check(cur);
+    pool.forEach(check);
+    return n;
+  };
+
+  const api = { stopAll, play, activeCount, get current() { return cur; } };
+  if (typeof window !== 'undefined') window.AR_AUDIO = api;
+  return api;
+})();
+
 function storyFit(el, maxW, minSize = 16) {
   if (!el || !maxW || typeof el.getComputedTextLength !== 'function') return el;
   let sz = parseFloat(el.getAttribute('font-size')) || 28;
@@ -364,6 +461,7 @@ function storyReader(cfg, done) {
     btnAudio.textContent = playing ? 'إِيقَافُ الصَّوْتِ ❚❚' : 'تَشْغِيلُ الصَّوْتِ ▶';
   };
   btnAudio.onclick = () => {
+    AR_AUDIO.stopAll({ keepEngine: true });
     if (typeof P === 'object' && P.waiting && typeof seek === 'function') {
       seek(P.i, true);
     } else if ($('bPlay')) {
@@ -375,7 +473,7 @@ function storyReader(cfg, done) {
   btnReplay.type = 'button';
   btnReplay.className = 'ar-tool-btn';
   btnReplay.textContent = 'إِعَادَةُ الْقِرَاءَةِ ↺';
-  btnReplay.onclick = () => { if (typeof seek === 'function' && typeof P === 'object') seek(P.i, true); };
+  btnReplay.onclick = () => { AR_AUDIO.stopAll(); if (typeof seek === 'function' && typeof P === 'object') seek(P.i, true); };
 
   const btnPeek = document.createElement('button');
   btnPeek.type = 'button';
@@ -387,34 +485,31 @@ function storyReader(cfg, done) {
     btnPeek.classList.toggle('on', peekArt);
     btnPeek.textContent = peekArt ? 'إِظْهَارُ النَّصِّ' : 'مُعَايَنَةُ الرَّسْمِ';
   };
-  let reciteAudioEl = null;
   let btnRecite = null;
+  let reciteSrc = null;
   if (cfg.reciteAudio) {
     btnRecite = document.createElement('button');
     btnRecite.type = 'button';
     btnRecite.className = 'ar-tool-btn ar-recite-btn';
     btnRecite.textContent = 'اِسْتَمِعْ وَرَدِّدْ مَعَ الْأَطْفَالِ ♫';
     const lang = (typeof CHAPTER !== 'undefined' && CHAPTER.language) || 'ar';
-    reciteAudioEl = new Audio(`audio/${lang}/${cfg.reciteAudio}`);
-    reciteAudioEl.preload = 'none';
-    const updateReciteBtn = () => {
-      const playing = reciteAudioEl && !reciteAudioEl.paused && !reciteAudioEl.ended;
+    reciteSrc = `audio/${lang}/${cfg.reciteAudio}`;
+    const setReciteUi = (playing) => {
       btnRecite.classList.toggle('on', playing);
       btnRecite.setAttribute('aria-pressed', String(playing));
       btnRecite.textContent = playing ? 'إِيقَافُ التَّرْدِيدِ ❚❚' : 'اِسْتَمِعْ وَرَدِّدْ مَعَ الْأَطْفَالِ ♫';
     };
-    reciteAudioEl.onended = updateReciteBtn;
-    reciteAudioEl.onpause = updateReciteBtn;
-    reciteAudioEl.onplay = updateReciteBtn;
     btnRecite.onclick = () => {
-      if (!reciteAudioEl.paused) {
-        reciteAudioEl.pause();
+      const wasOn = btnRecite.classList.contains('on');
+      if (wasOn) {
+        AR_AUDIO.stopAll();
+        setReciteUi(false);
         return;
       }
-      if (typeof P === 'object' && P.playing && !P.waiting && $('bPlay')) $('bPlay').click();
-      reciteAudioEl.currentTime = 0;
-      reciteAudioEl.volume = +($('volume')?.value ?? 1);
-      reciteAudioEl.play().catch(() => { });
+      AR_AUDIO.play(reciteSrc, {
+        onState: (playing) => setReciteUi(playing),
+        onEnded: () => setReciteUi(false),
+      });
     };
     hdrRight.append(btnRecite);
   }
@@ -692,7 +787,7 @@ function storyReader(cfg, done) {
   btnPrev.textContent = 'الصَّفْحَةُ السَّابِقَةُ →';
   if (typeof P !== 'object' || P.i <= 0) btnPrev.disabled = true;
   btnPrev.onclick = () => {
-    if (reciteAudioEl && !reciteAudioEl.paused) reciteAudioEl.pause();
+    AR_AUDIO.stopAll();
     if (typeof seek === 'function' && typeof P === 'object' && P.i > 0) seek(P.i - 1, true);
   };
   const btnNext = document.createElement('button');
@@ -701,8 +796,7 @@ function storyReader(cfg, done) {
   btnNext.append(document.createTextNode(cfg.nextLabel || 'الِانْتِقَالُ إِلَى مَعَانِي الْكَلِمَاتِ ←'), document.createTextNode(' '), kbd('Enter'));
   const finishBeat = () => {
     if (!c.isConnected) return;
-    if (reciteAudioEl && !reciteAudioEl.paused) reciteAudioEl.pause();
-    window.playArabicPraise?.();
+    AR_AUDIO.stopAll();
     done();
   };
   btnNext.onclick = finishBeat;
@@ -849,36 +943,18 @@ function storyReader(cfg, done) {
   const playPoll = setInterval(() => { if (!c.isConnected) clearInterval(playPoll); else syncAudioBtn(); }, 350);
   P.cleanup.push(() => {
     clearInterval(playPoll);
-    if (reciteAudioEl) { reciteAudioEl.pause(); reciteAudioEl.src = ''; }
+    AR_AUDIO.stopAll({ keepEngine: true });
   });
   syncState();
 }
 
-/* Unified Quiz Progress & Memory Mastery HUD + Praise SFX + Auto-Advance + Retake Controls */
+/* Unified Quiz Progress & Memory Mastery HUD + Single-Channel Quiz Audio + Auto-Advance + Retake Controls */
 (function installArabicLearningHUD() {
   if (typeof document === 'undefined' || window.__arHudInstalled) return;
   window.__arHudInstalled = true;
   let autoTimer = null;
   let autoEnabled = true;
   try { autoEnabled = localStorage.getItem('ar_auto_next') !== '0'; } catch { }
-
-  const PRAISE_FILES = ['praise_1.mp3', 'praise_2.mp3', 'praise_3.mp3', 'praise_4.mp3', 'praise_5.mp3'];
-  let praiseAudio = null;
-  let lastPraiseIdx = -1;
-  try { lastPraiseIdx = Number(sessionStorage.getItem('ar_last_praise') ?? -1); } catch { }
-  window.playArabicPraise = () => {
-    try {
-      if (typeof seeking === 'boolean' && seeking) return;
-      let idx = Math.floor(Math.random() * PRAISE_FILES.length);
-      if (PRAISE_FILES.length > 1 && idx === lastPraiseIdx) idx = (idx + 1 + Math.floor(Math.random() * (PRAISE_FILES.length - 1))) % PRAISE_FILES.length;
-      lastPraiseIdx = idx;
-      try { sessionStorage.setItem('ar_last_praise', String(idx)); } catch { }
-      if (praiseAudio) { praiseAudio.pause(); }
-      praiseAudio = new Audio(`../lib/sfx/${PRAISE_FILES[idx]}`);
-      praiseAudio.volume = Math.min(1, +($('volume')?.value ?? 1));
-      praiseAudio.play().catch(() => { });
-    } catch { }
-  };
 
   const clearAuto = () => {
     if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
@@ -893,26 +969,121 @@ function storyReader(cfg, done) {
     return { r, t, pct: t ? Math.round((r * 100) / t) : 0 };
   };
 
-  const attachBandPraise = (cardEl) => {
-    const fb = cardEl.querySelector('.fb');
-    if (!fb || fb.dataset.arPraiseHooked) return;
-    fb.dataset.arPraiseHooked = '1';
-    const obs = new MutationObserver(() => {
-      if (!fb.isConnected) { obs.disconnect(); return; }
-      if (fb.classList.contains('ok') && !fb.dataset.arPraised) {
-        fb.dataset.arPraised = '1';
-        window.playArabicPraise();
-      } else if (!fb.classList.contains('ok')) {
-        delete fb.dataset.arPraised;
+  const getQuizAudioEntry = (kickerText) => {
+    if (typeof QUIZ_AUDIO !== 'object' || !QUIZ_AUDIO) return null;
+    const beatId = (typeof BEATS !== 'undefined' && typeof P === 'object' && BEATS[P.i]) ? BEATS[P.i].id : '';
+    const m = (kickerText || '').match(/(\d+)\s+(?:من|مِنْ)\s+(\d+)/);
+    const qNum = m ? Number(m[1]) : 1;
+    const entry = QUIZ_AUDIO[`${beatId}#${qNum}`];
+    if (!entry) return null;
+    const lang = (typeof CHAPTER !== 'undefined' && CHAPTER.language) || 'ar';
+    return {
+      askSrc: entry.ask ? `audio/${lang}/quiz/${entry.ask}` : null,
+      expSrc: entry.exp ? `audio/${lang}/quiz/${entry.exp}` : null,
+    };
+  };
+
+  const attachQuizAudio = (cardEl, head, fb, onGradeUpdate) => {
+    if (!head || head.dataset.arQuizAudioBound) return;
+    head.dataset.arQuizAudioBound = '1';
+    const kickerEl = head.querySelector('.kicker');
+    const promptEl = head.querySelector('.prompt');
+    const qAudio = getQuizAudioEntry(kickerEl?.textContent || '');
+    let askBtn = null;
+
+    if (qAudio?.askSrc && promptEl && !promptEl.querySelector('.ar-q-audio-btn')) {
+      askBtn = document.createElement('button');
+      askBtn.type = 'button';
+      askBtn.className = 'ar-q-audio-btn';
+      askBtn.title = 'إِعَادَةُ سَمَاعِ السُّؤَالِ';
+      askBtn.setAttribute('aria-label', 'إِعَادَةُ سَمَاعِ السُّؤَالِ');
+      askBtn.textContent = '🔊';
+      const syncBtn = (on) => {
+        if (!askBtn) return;
+        askBtn.classList.toggle('on', !!on);
+        askBtn.setAttribute('aria-pressed', String(!!on));
+      };
+      askBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (askBtn.classList.contains('on')) {
+          AR_AUDIO.stopAll();
+          syncBtn(false);
+        } else {
+          AR_AUDIO.play(qAudio.askSrc, { onState: syncBtn, onEnded: () => syncBtn(false) });
+        }
+      };
+      promptEl.append(askBtn);
+      // Auto-read question immediately once mounted (stops intro/beat prompt cleanly)
+      if (!(typeof seeking === 'boolean' && seeking)) {
+        AR_AUDIO.play(qAudio.askSrc, { onState: syncBtn, onEnded: () => syncBtn(false) });
       }
-    });
-    obs.observe(fb, { childList: true, attributes: true, attributeFilter: ['class'] });
+    }
+
+    // Stop question voice immediately if user interacts with options/buttons
+    const stopOnAction = (e) => {
+      if (e.target.closest('.ar-q-audio-btn')) return;
+      if (e.target.closest('.opt, .acts .btn')) {
+        clearAuto();
+        AR_AUDIO.stopAll();
+      }
+    };
+    cardEl.addEventListener('click', stopOnAction, true);
+
+    if (fb) {
+      const fbObs = new MutationObserver(() => {
+        if (!cardEl.isConnected || !fb.isConnected) { fbObs.disconnect(); clearAuto(); return; }
+        onGradeUpdate?.();
+        const isOk = fb.classList.contains('ok');
+        const isNo = fb.classList.contains('no');
+        const hasReveal = !isOk && !isNo && fb.textContent.trim().length > 0;
+        if (isNo) {
+          AR_AUDIO.stopAll();
+          return;
+        }
+        if ((isOk || hasReveal) && !fb.dataset.arHandled) {
+          fb.dataset.arHandled = '1';
+          const scheduleAuto = (delayMs) => {
+            if (!isOk || !autoEnabled) return;
+            clearAuto();
+            autoTimer = setTimeout(() => {
+              if (!cardEl.isConnected || !autoEnabled) return;
+              AR_AUDIO.stopAll();
+              const nextBtn = cardEl.querySelector('.acts .btn.go:not([hidden])');
+              if (nextBtn) nextBtn.click();
+            }, delayMs);
+          };
+          if (isOk && autoEnabled && !fb.querySelector('.pm-auto-note')) {
+            const note = document.createElement('span');
+            note.className = 'pm-auto-note';
+            note.textContent = 'ثَبَتَتِ الْمَعْلُومَةُ — الِانْتِقَالُ التِّلْقَائِيُّ بَعْدَ قَلِيلٍ...';
+            fb.appendChild(note);
+          }
+          if (qAudio?.expSrc) {
+            AR_AUDIO.play(qAudio.expSrc, {
+              onEnded: () => { if (isOk && autoEnabled) scheduleAuto(350); },
+            });
+            // Safety fallback if autoplay was blocked or clip fails to emit onended
+            setTimeout(() => {
+              if (cardEl.isConnected && isOk && autoEnabled && !AR_AUDIO.current) scheduleAuto(900);
+            }, 450);
+          } else {
+            scheduleAuto(1700);
+          }
+        }
+      });
+      fbObs.observe(fb, { childList: true, attributes: true, attributeFilter: ['class'] });
+    }
   };
 
   const enhanceQuiz = (cardEl) => {
-    if (!cardEl.classList.contains('screen')) { attachBandPraise(cardEl); return; }
     const head = cardEl.querySelector('.head');
-    if (!head || head.querySelector('.pm-hud')) return;
+    const fb = cardEl.querySelector('.fb');
+    if (!head) return;
+    if (!cardEl.classList.contains('screen')) {
+      attachQuizAudio(cardEl, head, fb);
+      return;
+    }
+    if (head.querySelector('.pm-hud')) return;
     clearAuto();
 
     const kicker = head.querySelector('.kicker')?.textContent || '';
@@ -947,6 +1118,7 @@ function storyReader(cfg, done) {
     btnReview.textContent = 'مُرَاجَعَةُ الشَّرْحِ';
     btnReview.onclick = () => {
       clearAuto();
+      AR_AUDIO.stopAll();
       if (typeof seek === 'function') seek(Math.min(1, (BEATS?.length || 2) - 1), true);
     };
 
@@ -966,38 +1138,15 @@ function storyReader(cfg, done) {
     hud.append(prog, tools);
     head.prepend(hud);
 
-    const fb = cardEl.querySelector('.fb');
-    if (fb) {
-      const fbObs = new MutationObserver(() => {
-        if (!cardEl.isConnected) { fbObs.disconnect(); clearAuto(); return; }
-        const stNow = getScoreTotals();
-        stat.textContent = stNow.t ? `تَقَدُّمُكَ: ${curK}/${totalN} · إِتْقَانُ الذَّاكِرَةِ: ${stNow.pct}%` : `تَقَدُّمُ الْاِخْتِبَارِ: ${curK} مِنْ ${totalN}`;
-        if (fb.classList.contains('ok') && !fb.dataset.arHandled) {
-          fb.dataset.arHandled = '1';
-          if (!fb.dataset.arPraised) {
-            fb.dataset.arPraised = '1';
-            window.playArabicPraise();
-          }
-          if (autoEnabled) {
-            const note = document.createElement('span');
-            note.className = 'pm-auto-note';
-            note.textContent = 'أَحْسَنْتَ! ثَبَتَتِ الْمَعْلُومَةُ فِي ذَاكِرَتِكَ — انْتِقَالٌ تِلْقَائِيٌّ...';
-            fb.appendChild(note);
-            clearAuto();
-            autoTimer = setTimeout(() => {
-              if (!cardEl.isConnected || !autoEnabled) return;
-              const nextBtn = cardEl.querySelector('.acts .btn.go:not([hidden])');
-              if (nextBtn) nextBtn.click();
-            }, 1700);
-          }
-        }
-      });
-      fbObs.observe(fb, { childList: true, attributes: true, attributeFilter: ['class'] });
-    }
+    attachQuizAudio(cardEl, head, fb, () => {
+      const stNow = getScoreTotals();
+      stat.textContent = stNow.t ? `تَقَدُّمُكَ: ${curK}/${totalN} · إِتْقَانُ الذَّاكِرَةِ: ${stNow.pct}%` : `تَقَدُّمُ الْاِخْتِبَارِ: ${curK} مِنْ ${totalN}`;
+    });
   };
 
   const enhanceFinish = (finEl) => {
     clearAuto();
+    AR_AUDIO.stopAll({ keepEngine: true });
     const wrap = finEl.querySelector('.finwrap');
     if (!wrap || wrap.querySelector('.pm-mastery')) return;
     const st = getScoreTotals();
@@ -1021,6 +1170,8 @@ function storyReader(cfg, done) {
       retryBtn.className = 'btn quiet';
       retryBtn.textContent = 'أَعِدِ الِاخْتِبَارَاتِ لِتَقْوِيَةِ الذَّاكِرَةِ';
       retryBtn.onclick = () => {
+        clearAuto();
+        AR_AUDIO.stopAll();
         if (typeof SCORE === 'object' && SCORE) {
           for (const k of Object.keys(SCORE)) delete SCORE[k];
         }
@@ -1034,6 +1185,23 @@ function storyReader(cfg, done) {
   const watchUi = () => {
     const ui = document.getElementById('ui');
     if (!ui) return;
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!t || typeof t.closest !== 'function') return;
+      if (t.closest('#bPrev, #bRestart, .seg, #stage .hit, .card.quiz .acts .btn')) {
+        clearAuto();
+        AR_AUDIO.stopAll();
+      } else if (t.closest('#bPlay')) {
+        clearAuto();
+        AR_AUDIO.stopAll({ keepEngine: true });
+      }
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && document.querySelector('.card.quiz')) {
+        clearAuto();
+        AR_AUDIO.stopAll();
+      }
+    }, true);
     const scan = () => {
       ui.querySelectorAll('.card.quiz').forEach(enhanceQuiz);
       ui.querySelectorAll('.card.fin').forEach(enhanceFinish);

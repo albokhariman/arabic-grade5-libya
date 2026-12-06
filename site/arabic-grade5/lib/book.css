@@ -90,6 +90,24 @@ svg text { letter-spacing: 0; direction: rtl; unicode-bidi: plaintext; }
 .pm-pill:hover { border-color: #f0b45a; }
 .pm-pill.on { border-color: #8fd6b0; color: #8fd6b0; background: rgba(143, 214, 176, 0.14); }
 .pm-auto-note { display: block; margin-top: 6px; font-size: 21px; color: #8fd6b0; font-weight: 600; }
+.ar-q-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 10px;
+  margin-inline-start: 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(220, 228, 224, 0.28);
+  background: rgba(34, 43, 40, 0.80);
+  color: #dce4e0;
+  font-size: 18px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.ar-q-audio-btn:hover { border-color: #79b8a8; color: #c9ece3; }
+.ar-q-audio-btn.on { border-color: #79b8a8; background: rgba(121, 184, 168, 0.22); color: #c9ece3; }
 
 /* Completion screen Mastery Meter */
 .pm-mastery {
