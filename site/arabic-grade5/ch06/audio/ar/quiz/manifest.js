@@ -8,6 +8,7 @@ window.QUIZ_AUDIO = {
   "exp": "q2_exp.mp3"
  },
  "final1#2": {
-  "ask": "q3_ask.mp3"
+  "ask": "q3_ask.mp3",
+  "exp": "q3_exp.mp3"
  }
 };
