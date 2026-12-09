@@ -10,5 +10,21 @@ window.QUIZ_AUDIO = {
  "final1#2": {
   "ask": "q3_ask.mp3",
   "exp": "q3_exp.mp3"
+ },
+ "final1#3": {
+  "ask": "q4_ask.mp3",
+  "exp": "q4_exp.mp3"
+ },
+ "final1#4": {
+  "ask": "q5_ask.mp3",
+  "exp": "q5_exp.mp3"
+ },
+ "final1#5": {
+  "ask": "q6_ask.mp3",
+  "exp": "q6_exp.mp3"
+ },
+ "final1#6": {
+  "ask": "q7_ask.mp3",
+  "exp": "q7_exp.mp3"
  }
 };
