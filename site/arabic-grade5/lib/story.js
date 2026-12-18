@@ -1075,10 +1075,129 @@ function storyReader(cfg, done) {
     }
   };
 
+  const getQuestionId = (kickerText) => {
+    const beat = (typeof BEATS !== 'undefined' && Array.isArray(BEATS) && typeof P === 'object' && P) ? BEATS[P.i] : null;
+    const m = (kickerText || '').match(/(\d+)\s+(?:من|مِنْ)\s+(\d+)/);
+    const qNum = m ? Number(m[1]) : 1;
+    const askSrc = typeof beat?.ask === 'function' ? beat.ask.toString() : '';
+    const ids = [];
+    const idRe = /(?:^|[{,\s])id\s*:\s*(['"])([^'"]+)\1/g;
+    let mm;
+    while ((mm = idRe.exec(askSrc))) ids.push(mm[2]);
+    return ids[qNum - 1] || `ch${(typeof CHAPTER === 'object' && CHAPTER) ? CHAPTER.number : 0}:${beat?.id || ''}:${qNum}`;
+  };
+
+  const deterministicPerm = (len, seedStr) => {
+    let h = 2166136261 >>> 0;
+    const s = String(seedStr || '0');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    const nextRand = () => {
+      h = (h + 0x6D2B79F5) | 0;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const perm = Array.from({ length: len }, (_, i) => i);
+    for (let i = len - 1; i > 0; i--) {
+      const j = Math.floor(nextRand() * (i + 1));
+      [perm[i], perm[j]] = [perm[j], perm[i]];
+    }
+    return perm;
+  };
+
+  const shuffleChoiceOptions = (cardEl, qId) => {
+    const optsRow = cardEl.querySelector('.body > .opts');
+    if (!optsRow || optsRow.dataset.arShuffled) return;
+    const btns = Array.from(optsRow.querySelectorAll(':scope > button.opt'));
+    if (btns.length < 2) return;
+    optsRow.dataset.arShuffled = '1';
+    const perm = deterministicPerm(btns.length, qId);
+    perm.forEach((origIdx, newIdx) => {
+      const btn = btns[origIdx];
+      const k = btn.querySelector('kbd');
+      if (k) k.textContent = String(newIdx + 1);
+      optsRow.appendChild(btn);
+    });
+    if (typeof P === 'object' && P && typeof P.keys === 'function' && !P.keys.__arShuffledChoice) {
+      const origKeys = P.keys;
+      const wrappedKeys = (e) => {
+        if (e.key >= '1' && e.key <= '9') {
+          const idx = +e.key - 1;
+          const curBtns = Array.from(optsRow.querySelectorAll(':scope > button.opt'));
+          const b = curBtns[idx];
+          if (!b || b.disabled) return false;
+          b.click();
+          return true;
+        }
+        return origKeys(e);
+      };
+      wrappedKeys.__arShuffledChoice = true;
+      P.keys = wrappedKeys;
+    }
+  };
+
+  const shufflePickElsTargets = (cardEl, qId) => {
+    if (!cardEl.classList.contains('band') || typeof S !== 'object' || !S || !S.q) return;
+    const qlayer = S.q;
+    if (qlayer.dataset.arShuffled) return;
+    const chNum = (typeof CHAPTER === 'object' && CHAPTER) ? String(CHAPTER.number).padStart(2, '0') : '';
+    const boxes = S[`ch${chNum}Boxes`];
+    const targets = Array.from(qlayer.querySelectorAll(':scope > g.hit'));
+    if (!Array.isArray(boxes) || boxes.length < 2 || boxes.length !== targets.length) return;
+    qlayer.dataset.arShuffled = '1';
+    const origBoxes = boxes.map(b => (b._arOrigBox ??= b.box.slice()));
+    const perm = deterministicPerm(boxes.length, qId);
+    boxes.forEach((it, origIdx) => {
+      const newSlot = perm.indexOf(origIdx);
+      const targetSlot = origBoxes[newSlot];
+      const dx = targetSlot[0] - origBoxes[origIdx][0];
+      const dy = targetSlot[1] - origBoxes[origIdx][1];
+      if (typeof put === 'function') put(it.el, { x: dx, y: dy });
+      const ring = targets[origIdx].querySelector('rect.ring');
+      if (ring) {
+        ring.setAttribute('x', String(targetSlot[0]));
+        ring.setAttribute('y', String(targetSlot[1]));
+        ring.setAttribute('width', String(targetSlot[2]));
+        ring.setAttribute('height', String(targetSlot[3]));
+      }
+    });
+    perm.forEach(origIdx => qlayer.appendChild(targets[origIdx]));
+    const visualOrder = targets
+      .map((g, origIdx) => ({ g, x: origBoxes[perm.indexOf(origIdx)][0] }))
+      .sort((a, b) => a.x - b.x)
+      .map(item => item.g);
+    if (typeof P === 'object' && P && typeof P.keys === 'function' && !P.keys.__arShuffledPick) {
+      const origKeys = P.keys;
+      let cur = -1;
+      const wrappedKeys = (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d && visualOrder.length) {
+          const isResolved = !!cardEl.querySelector('.acts .btn.go:not([hidden])');
+          if (isResolved) return false;
+          const on = visualOrder.indexOf(document.activeElement);
+          if (on >= 0) cur = on;
+          cur = cur < 0 ? (d > 0 ? 0 : visualOrder.length - 1) : (cur + d + visualOrder.length) % visualOrder.length;
+          visualOrder[cur].focus();
+          return true;
+        }
+        return origKeys(e);
+      };
+      wrappedKeys.__arShuffledPick = true;
+      P.keys = wrappedKeys;
+    }
+  };
+
   const enhanceQuiz = (cardEl) => {
     const head = cardEl.querySelector('.head');
     const fb = cardEl.querySelector('.fb');
     if (!head) return;
+    const kicker = head.querySelector('.kicker')?.textContent || '';
+    const qId = getQuestionId(kicker);
+    shuffleChoiceOptions(cardEl, qId);
+    shufflePickElsTargets(cardEl, qId);
     if (!cardEl.classList.contains('screen')) {
       attachQuizAudio(cardEl, head, fb);
       return;
@@ -1086,8 +1205,7 @@ function storyReader(cfg, done) {
     if (head.querySelector('.pm-hud')) return;
     clearAuto();
 
-    const kicker = head.querySelector('.kicker')?.textContent || '';
-    const m = kicker.match(/(\d+)\s+من\s+(\d+)/);
+    const m = kicker.match(/(\d+)\s+(?:من|مِنْ)\s+(\d+)/);
     const curK = m ? Number(m[1]) : 1;
     const totalN = m ? Number(m[2]) : 1;
     const pctDone = Math.round((curK * 100) / Math.max(1, totalN));
